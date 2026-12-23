@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.js -i src/styles/tailwind.css -o src/styles/tailwind.generated.css --minify",
-    "watch:css": "tailwindcss -c tailwind.config.js -i src/styles/tailwind.css -o src/styles/tailwind.generated.css --watch"
+    "watch:css": "tailwindcss -c tailwind.config.js -i src/styles/tailwind.css -o src/styles/tailwind.generated.css --watch",
+    "import:crypto": "node scripts/import_coinbase_csv.mjs"
   }
 }
