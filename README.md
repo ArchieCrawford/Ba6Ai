@@ -29,6 +29,9 @@ npx serve .
 ```
 
 Open <http://localhost:3000> and you should see the BA6 marketing page.
+The Crypto table lives at <http://localhost:3000/crypto>. Use a static
+server with SPA fallback so a refresh on `/crypto` still serves `index.html`
+(Netlify already does this via `_redirects`).
 
 ### Deploy (Netlify)
 
@@ -36,6 +39,27 @@ Open <http://localhost:3000> and you should see the BA6 marketing page.
 - Publish directory: `.`
 - No environment variables required.
 - `archive/` and `ios/` are blocked from public access by `_redirects`.
+
+### Crypto dataset (weekly)
+
+The `/crypto` page reads `src/data/coinbase_tokens.json`. To refresh it:
+
+1. Replace `src/data/coinbase_tokens.csv` with the new Coinbase spot export.
+2. Run:
+
+```bash
+node scripts/import_coinbase_csv.mjs --updated-at YYYY-MM-DD
+```
+
+Or, if the new CSV is elsewhere:
+
+```bash
+node scripts/import_coinbase_csv.mjs path/to/coinbase_tokens_supply_unlocks.csv --updated-at YYYY-MM-DD
+```
+
+The importer validates columns, writes JSON metadata (`updated_at`, token
+counts, combined market cap), and keeps the CSV in `src/data/` as the
+source of truth.
 
 ### Waitlist
 

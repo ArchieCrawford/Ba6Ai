@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { html } from '../ui/html.js';
 import { ASSETS } from '../assets/index.js';
+import { SiteNav } from '../components/SiteNav.js';
+import { SiteFooter } from '../components/SiteFooter.js';
 import { Cpu, Shield, Brain, Film, Camera, Share2, Cloud, ArrowRight } from 'lucide-react';
 
 const PILLARS = [
@@ -65,18 +67,7 @@ export const LandingPage = () => {
         Skip to content
       </a>
 
-      <nav className="border-b border-white/5 px-4 md:px-6 py-3 md:py-4 flex justify-between items-center backdrop-blur-md sticky top-0 z-50">
-        <a href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight">
-          <img src=${ASSETS.mascot} alt="BA6 AI" className="w-8 h-8 rounded-lg" />
-          BA6 AI
-        </a>
-        <div className="flex items-center gap-4 md:gap-6">
-          <a href="#how" className="hidden md:inline text-sm text-neutral-400 hover:text-white transition">How it works</a>
-          <a href="#features" className="hidden md:inline text-sm text-neutral-400 hover:text-white transition">Features</a>
-          <a href="#pricing" className="hidden md:inline text-sm text-neutral-400 hover:text-white transition">Pricing</a>
-          <a href="#waitlist" className="bg-white text-black px-4 py-1.5 rounded-full text-sm font-semibold hover:bg-neutral-200 transition">Join waitlist</a>
-        </div>
-      </nav>
+      <${SiteNav} current="home" />
 
       <main id="main">
         <section className="px-4 md:px-6 pt-20 md:pt-32 pb-20 md:pb-28 text-center max-w-4xl mx-auto">
@@ -209,14 +200,7 @@ export const LandingPage = () => {
         </section>
       </main>
 
-      <footer className="px-4 md:px-6 py-10 border-t border-white/5 text-xs text-neutral-500">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div>© ${new Date().getFullYear()} BA6 AI. Private intelligence layer for Apple devices.</div>
-          <div className="flex gap-5">
-            <a href="mailto:hello@ba6ai.com" className="hover:text-white transition">Contact</a>
-          </div>
-        </div>
-      </footer>
+      <${SiteFooter} />
     </div>
   `;
 };

@@ -70,3 +70,60 @@ body {
 .ink-glow {
   box-shadow: 0 0 40px -10px rgba(255, 255, 255, 0.1);
 }
+
+.crypto-table-wrap {
+  overflow: auto;
+  max-height: min(70vh, 820px);
+  background: #000;
+}
+
+.crypto-table {
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.crypto-table th,
+.crypto-table td {
+  padding: 0.75rem 0.85rem;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.crypto-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #0a0a0a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.crypto-table .sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #000;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.06);
+  min-width: 132px;
+  max-width: 168px;
+}
+
+@media (max-width: 640px) {
+  .crypto-table .sticky-col {
+    min-width: 108px;
+    max-width: 124px;
+  }
+}
+
+.crypto-table thead .sticky-col {
+  z-index: 4;
+  background: #0a0a0a;
+}
+
+.crypto-table tbody tr:hover .sticky-col {
+  background: #0a0a0a;
+}
+
+.crypto-table input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
