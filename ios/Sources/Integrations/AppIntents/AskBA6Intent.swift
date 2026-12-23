@@ -43,8 +43,8 @@ struct BA6Shortcuts: AppShortcutsProvider {
             intent: AskBA6Intent(),
             phrases: [
                 "Ask \(.applicationName)",
-                "Ask \(.applicationName) \(\.$question)",
-                "\(.applicationName) tell me about \(\.$question)"
+                "Ask \(.applicationName) a question",
+                "\(.applicationName) tell me something"
             ],
             shortTitle: "Ask BA6",
             systemImageName: "sparkles"
@@ -52,8 +52,8 @@ struct BA6Shortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: RememberFactIntent(),
             phrases: [
-                "\(.applicationName) remember \(\.$fact)",
-                "Tell \(.applicationName) to remember \(\.$fact)"
+                "\(.applicationName) remember this",
+                "Tell \(.applicationName) to remember a fact"
             ],
             shortTitle: "Remember",
             systemImageName: "brain"

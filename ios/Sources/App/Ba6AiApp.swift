@@ -42,6 +42,9 @@ public final class AppModel {
             let identity = try DeviceIdentity.loadOrCreate()
             let signer = RequestSigner(identity: identity)
             let persistence = PersistenceController.shared
+            if let loadError = persistence.loadError {
+                throw loadError
+            }
             let memory = MemoryStore(persistence: persistence)
 
             // Build the providers + the router that picks between them.
@@ -55,8 +58,6 @@ public final class AppModel {
                 signer: signer
             )
             let engine = InferenceEngine(mlx: mlx, coreML: coreML, remote: remote)
-            await engine.warmup()
-
             let memoryContext = MemoryContext(store: memory, coreML: coreML)
 
             await BA6IntentRouter.shared.configure(
@@ -73,7 +74,8 @@ public final class AppModel {
             self.memoryContext = memoryContext
             self.isReady = true
 
-            _ = await NotificationService.shared.requestAuthorization()
+            // Model download is ~1.9 GB and must not block first paint.
+            Task { await engine.warmup() }
         } catch {
             self.bootError = String(describing: error)
         }

@@ -81,10 +81,18 @@ public actor InferenceEngine {
             if estimated > largeContextThreshold {
                 return remote
             }
+            #if targetEnvironment(simulator)
+            return mlx
+            #else
             switch await mlx.state {
-            case .ready: return mlx
-            default: return remote
+            case .failed:
+                return remote
+            default:
+                // Prefer on-device while the model is idle, loading, or ready.
+                // The remote host is only used after a local load failure.
+                return mlx
             }
+            #endif
         }
     }
 

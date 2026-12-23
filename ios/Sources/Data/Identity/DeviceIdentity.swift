@@ -1,7 +1,6 @@
 import Foundation
 import CryptoKit
 import Security
-import LocalAuthentication
 
 /// Device-bound identity built on the Secure Enclave.
 ///
@@ -47,22 +46,8 @@ struct DeviceIdentity: Sendable {
     }
 
     private static func load() throws -> DeviceIdentity? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrApplicationTag as String: keychainTag.data(using: .utf8)!,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecReturnRef as String: true,
-            kSecUseAuthenticationContext as String: LAContext()
-        ]
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess else {
-            if status == errSecItemNotFound { return nil }
-            throw IdentityError.keychain(status)
-        }
-        guard let keyRef = item else { return nil }
-        let secKey = keyRef as! SecKey
-        return try materialize(from: secKey)
+        guard let blob = try readKeychainBlob() else { return nil }
+        return try identity(from: blob)
     }
 
     private static func create() throws -> DeviceIdentity {
@@ -70,7 +55,7 @@ struct DeviceIdentity: Sendable {
             let key = try SecureEnclave.P256.Signing.PrivateKey(
                 accessControl: try accessControl()
             )
-            try persist(secureEnclaveKey: key)
+            try persist(blob: encode(hardware: true, payload: key.dataRepresentation))
             return DeviceIdentity(
                 publicKey: key.publicKey,
                 isHardwareBacked: true,
@@ -78,7 +63,7 @@ struct DeviceIdentity: Sendable {
             )
         } else {
             let key = P256.Signing.PrivateKey()
-            try persist(softwareKey: key)
+            try persist(blob: encode(hardware: false, payload: key.rawRepresentation))
             return DeviceIdentity(
                 publicKey: key.publicKey,
                 isHardwareBacked: false,
@@ -100,51 +85,63 @@ struct DeviceIdentity: Sendable {
         return ac
     }
 
-    private static func persist(secureEnclaveKey key: SecureEnclave.P256.Signing.PrivateKey) throws {
-        let add: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrApplicationTag as String: keychainTag.data(using: .utf8)!,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecValueData as String: key.dataRepresentation
-        ]
-        SecItemDelete(add as CFDictionary)
-        let status = SecItemAdd(add as CFDictionary, nil)
-        guard status == errSecSuccess else { throw IdentityError.keychain(status) }
+    /// Keychain blob: 1-byte header (`1` = Secure Enclave, `0` = software)
+    /// followed by CryptoKit's opaque key bytes. Secure Enclave keys cannot
+    /// be exported with `SecKeyCopyExternalRepresentation`, so we persist
+    /// `dataRepresentation` as a generic password instead of a key ref.
+    private static func encode(hardware: Bool, payload: Data) -> Data {
+        var blob = Data([hardware ? 1 : 0])
+        blob.append(payload)
+        return blob
     }
 
-    private static func persist(softwareKey key: P256.Signing.PrivateKey) throws {
-        let add: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrApplicationTag as String: keychainTag.data(using: .utf8)!,
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecValueData as String: key.rawRepresentation
-        ]
-        SecItemDelete(add as CFDictionary)
-        let status = SecItemAdd(add as CFDictionary, nil)
-        guard status == errSecSuccess else { throw IdentityError.keychain(status) }
-    }
-
-    private static func materialize(from secKey: SecKey) throws -> DeviceIdentity {
-        // Attempt to export data; Secure Enclave keys return their opaque
-        // `dataRepresentation` (not the raw private scalar).
-        var error: Unmanaged<CFError>?
-        guard let data = SecKeyCopyExternalRepresentation(secKey, &error) as Data? else {
-            throw IdentityError.exportFailed(error?.takeRetainedValue())
-        }
-        if let seKey = try? SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: data) {
+    private static func identity(from blob: Data) throws -> DeviceIdentity {
+        guard blob.count > 1 else { throw IdentityError.exportFailed(nil) }
+        let hardware = blob[blob.startIndex] == 1
+        let payload = blob.dropFirst()
+        if hardware {
+            let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: payload)
             return DeviceIdentity(
-                publicKey: seKey.publicKey,
+                publicKey: key.publicKey,
                 isHardwareBacked: true,
-                signer: .secureEnclave(seKey)
+                signer: .secureEnclave(key)
             )
         }
-        let swKey = try P256.Signing.PrivateKey(rawRepresentation: data)
+        let key = try P256.Signing.PrivateKey(rawRepresentation: payload)
         return DeviceIdentity(
-            publicKey: swKey.publicKey,
+            publicKey: key.publicKey,
             isHardwareBacked: false,
-            signer: .software(swKey)
+            signer: .software(key)
         )
+    }
+
+    private static func persist(blob: Data) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainTag,
+            kSecAttrAccount as String: "p256"
+        ]
+        SecItemDelete(query as CFDictionary)
+        var add = query
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        add[kSecValueData as String] = blob
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess else { throw IdentityError.keychain(status) }
+    }
+
+    private static func readKeychainBlob() throws -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainTag,
+            kSecAttrAccount as String: "p256",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw IdentityError.keychain(status) }
+        return item as? Data
     }
 
     // MARK: - Signer

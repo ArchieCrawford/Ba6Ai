@@ -16,6 +16,7 @@ public final class PersistenceController: @unchecked Sendable {
     public static let shared = PersistenceController()
 
     public let container: NSPersistentCloudKitContainer
+    public let loadError: Error?
     private let storeURL: URL
 
     public var viewContext: NSManagedObjectContext { container.viewContext }
@@ -38,15 +39,15 @@ public final class PersistenceController: @unchecked Sendable {
             description.cloudKitContainerOptions = nil
         }
 
+        var storeLoadError: Error?
         container.loadPersistentStores { _, error in
-            if let error {
-                assertionFailure("Core Data load failed: \(error)")
-            }
+            storeLoadError = error
         }
         container.viewContext.automaticallyMergesChangesFromParent = true
-        container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy as AnyObject
+        container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
 
         self.container = container
+        self.loadError = storeLoadError
         self.storeURL = description.url ?? URL(fileURLWithPath: "/dev/null")
     }
 
@@ -70,7 +71,7 @@ public final class PersistenceController: @unchecked Sendable {
     public func newBackgroundContext() -> NSManagedObjectContext {
         let ctx = container.newBackgroundContext()
         ctx.automaticallyMergesChangesFromParent = true
-        ctx.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy as AnyObject
+        ctx.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
         return ctx
     }
 }
