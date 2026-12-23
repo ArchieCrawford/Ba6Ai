@@ -42,6 +42,10 @@ actor VideoEngine {
         }
         if current == model, container != nil { return }
 
+        #if targetEnvironment(simulator)
+        state = .failed("On-device MLX is unavailable in the iOS Simulator.")
+        throw EngineError.simulatorUnsupported
+        #else
         state = .loading(model, progress: 0)
         MLX.GPU.set(cacheLimit: 20 * 1024 * 1024)
 
@@ -53,6 +57,7 @@ actor VideoEngine {
         self.container = container
         self.current = model
         self.state = .ready(model)
+        #endif
     }
 
     private func updateLoadProgress(_ fraction: Double) {
@@ -102,7 +107,7 @@ actor VideoEngine {
                         messages: [
                             ["role": "system", "content": systemPrompt],
                             ["role": "user", "content": question]
-                        ],
+                        ] as [[String: Any]],
                         images: images
                     )
 
@@ -127,9 +132,8 @@ actor VideoEngine {
                             produced += 1
                             if produced >= maxTokens { break }
                         }
-                        if let tail = detokenizer.finalize() {
-                            continuation.yield(tail)
-                        }
+                        // mlx-swift-examples 2.29.1 has no finalize(); next()
+                        // already emits completed pieces as tokens arrive.
                         return ()
                     }
                     continuation.finish()
@@ -147,12 +151,14 @@ actor VideoEngine {
         case notLoaded
         case wrongCapability
         case noFrames
+        case simulatorUnsupported
 
         var errorDescription: String? {
             switch self {
             case .notLoaded: "Video model has not been loaded yet."
             case .wrongCapability: "This model isn't a vision-language model."
             case .noFrames: "Couldn't extract frames from the video."
+            case .simulatorUnsupported: "On-device MLX is unavailable in the iOS Simulator. Run on a physical iPhone."
             }
         }
     }

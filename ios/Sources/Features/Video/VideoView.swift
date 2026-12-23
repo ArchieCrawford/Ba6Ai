@@ -71,13 +71,14 @@ private struct UnderstandPane: View {
         VStack(spacing: 14) {
             statusBadge
 
+            let pickerTitle = vm.videoURL == nil ? "Pick a video" : "Replace video"
             PhotosPicker(
                 selection: $vm.pickerItem,
                 matching: .videos
             ) {
                 HStack {
                     Image(systemName: "film.stack")
-                    Text(vm.videoURL == nil ? "Pick a video" : "Replace video")
+                    Text(pickerTitle)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
